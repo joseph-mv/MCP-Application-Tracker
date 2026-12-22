@@ -13,9 +13,12 @@ function createServer() {
 }
 
 const handler = createMcpHandler(createServer);
-const app = createMcpExpressApp();
+const port = Number(process.env.PORT ?? 5436);
+// host "0.0.0.0" turns off the localhost-only Host header check, which otherwise
+// rejects requests to your public domain (e.g. *.onrender.com) with HTTP 403.
+const app = createMcpExpressApp({ host: "0.0.0.0" });
 const node = toNodeHandler(handler);
 app.all("/mcp", (req, res) => void node(req, res, req.body));
-app.listen(5436, () =>
-    console.error(`Application Tracker MCP server running on http://127.0.0.1:5436/mcp (API: ${config.baseUrl})`),
+app.listen(port, "0.0.0.0", () =>
+    console.error(`Application Tracker MCP server running on port ${port} at /mcp (API: ${config.baseUrl})`),
 );

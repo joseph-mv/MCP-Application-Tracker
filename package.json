@@ -4,7 +4,8 @@
     "application-tracker": "./build/index.js"
   },
   "scripts": {
-    "build": "tsc && node -e \"require('fs').chmodSync('build/index.js', '755')\""
+    "start": "node build/index.js",
+    "build":"tsc && node -e \"require('fs').chmodSync('build/index.js', '755')\""
   },
   "files": [
     "build"
