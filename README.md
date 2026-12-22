@@ -1,6 +1,6 @@
 # Application Tracker MCP Server
 
-An [MCP](https://modelcontextprotocol.io) server (stdio transport) that lets an AI client manage a job-application tracker through its REST API: companies, job posts, roles, application stages and applications.
+An [MCP](https://modelcontextprotocol.io) server (Streamable HTTP transport, served with Express) that lets an AI client manage a job-application tracker through its REST API: companies, job posts, roles, application stages and applications.
 
 Built with `@modelcontextprotocol/server` and `zod`.
 
@@ -24,35 +24,37 @@ cp .env.example .env # optional, see Configuration
 | `APP_TRACKER_BASE_URL`   | `http://localhost:3000` | Base URL of the tracker API          |
 | `APP_TRACKER_TIMEOUT_MS` | `15000`                 | Per-request timeout in milliseconds  |
 
-The server reads `process.env` only and does not load `.env` itself. Pass values through your MCP client's `env` setting (below), or run with `node --env-file=.env build/index.js`.
+The server loads `.env` with `dotenv` at startup. It is read from the directory you run `node` in, so run from the project root. Real environment variables take precedence over `.env`.
 
-## Running with an MCP client
+The MCP server itself listens on port `5436` (set in `src/index.ts`), so keep the tracker API on a different port.
 
-The server speaks MCP over stdio, so the client launches it. Use the **absolute path** to `build/index.js`.
+## Running
+
+```bash
+npm run build
+node build/index.js
+```
+
+The server speaks MCP over Streamable HTTP (Express) at `http://127.0.0.1:5436/mcp`. Start it first, then point your client at that URL. Rebuild after every source change, because `node` runs `build/`, not `src/`.
 
 ### Claude Code
 
 ```bash
-claude mcp add application-tracker \
-  --env APP_TRACKER_BASE_URL=http://localhost:3000 \
-  -- node C:/path/to/MCP-App-Tracker/build/index.js
+claude mcp add --transport http application-tracker http://127.0.0.1:5436/mcp
 ```
 
 Then run `/mcp` inside Claude Code to confirm it is connected.
 
 ### Claude Desktop
 
-Add to `claude_desktop_config.json` (Settings → Developer → Edit Config), then restart the app:
+Add to `claude_desktop_config.json` (Settings → Developer → Edit Config), then restart the app. Use the `mcp-remote` bridge for HTTP servers:
 
 ```json
 {
   "mcpServers": {
     "application-tracker": {
-      "command": "node",
-      "args": ["C:/path/to/MCP-App-Tracker/build/index.js"],
-      "env": {
-        "APP_TRACKER_BASE_URL": "http://localhost:3000"
-      }
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://127.0.0.1:5436/mcp"]
     }
   }
 }
@@ -64,10 +66,8 @@ Add to `claude_desktop_config.json` (Settings → Developer → Edit Config), th
 {
   "servers": {
     "application-tracker": {
-      "type": "stdio",
-      "command": "node",
-      "args": ["${workspaceFolder}/build/index.js"],
-      "env": { "APP_TRACKER_BASE_URL": "http://localhost:3000" }
+      "type": "http",
+      "url": "http://127.0.0.1:5436/mcp"
     }
   }
 }
@@ -75,9 +75,23 @@ Add to `claude_desktop_config.json` (Settings → Developer → Edit Config), th
 
 ### Inspecting manually
 
+With the server running, in a second terminal:
+
 ```bash
-npx @modelcontextprotocol/inspector@latest node build/index.js
+npx @modelcontextprotocol/inspector@latest
 ```
+
+In the Inspector set **Transport Type** to `Streamable HTTP` and **URL** to `http://127.0.0.1:5436/mcp`, then **Connect**. If your version has no transport dropdown, pass it on the command line (see `--help` for exact flag names):
+
+```bash
+npx @modelcontextprotocol/inspector@latest --transport http --server-url http://127.0.0.1:5436/mcp
+```
+
+## Troubleshooting
+
+- `Network error calling ...: fetch failed`: the tracker API at `APP_TRACKER_BASE_URL` is not running or not reachable. If `localhost` fails, try `http://127.0.0.1:<port>`.
+- Changes to `src/` have no effect: run `npm run build` again.
+- Auth errors on tool calls: call `login` first.
 
 ## Authentication
 
@@ -107,7 +121,7 @@ Call the `login` tool first. The server captures the API's `session` cookie from
 
 ```
 src/
-  index.ts        # stdio entry point
+  index.ts        # Express + Streamable HTTP entry point (port 5436)
   config.ts       # env-based configuration
   api/            # HTTP client, endpoint table, session cookie handling
   schemas/        # zod input schemas per resource
@@ -119,4 +133,4 @@ Tools are data-driven: add an entry to `src/api/endpoints.ts` and it is register
 
 ## Logging
 
-Logs go to stderr only; stdout is reserved for the MCP protocol.
+Logs are written to stderr.
